@@ -1,29 +1,28 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { enhance } from '$app/forms';
+	import { toneOf } from '#lib/artworks.ts';
+	import CopyButton from '#lib/components/CopyButton.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import { formatPrice } from '#lib/format.ts';
-	import { site } from '#lib/site.ts';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	const site = $derived(data.site);
 
 	const art = $derived(data.art);
 	let bank = $state(untrack(() => form?.values?.bank || data.methods[0]?.bank));
 	const method = $derived(data.methods.find((m) => m.bank === bank) ?? data.methods[0]);
 	let submitting = $state(false);
-	let copied = $state('');
 
 	const v = (key: string) => (form?.values as Record<string, string> | undefined)?.[key] ?? '';
 	const err = (key: string) => (form?.errors as Record<string, string> | undefined)?.[key];
 
-	async function copy(text: string, what: string) {
-		try {
-			await navigator.clipboard.writeText(text);
-			copied = what;
-			setTimeout(() => (copied = ''), 1600);
-		} catch {
-			/* clipboard blocked; the text is still selectable */
-		}
+	// After a failed check, take people to the first thing that needs fixing
+	let flow = $state<HTMLFormElement>();
+	async function showProblem() {
+		await tick();
+		flow?.querySelector<HTMLElement>('.bad input, .notice[role="alert"]')?.focus();
 	}
 </script>
 
@@ -34,13 +33,14 @@
 
 <section class="wrap checkout">
 	<aside class="summary">
-		<a href="/works/{art.slug}" class="back">← Back to painting</a>
+		<a href="/works/{art.slug}" class="more"><Icon name="left" class="nudge back" /> Back to the painting</a>
 		<div class="item">
-			<img src={art.images[0].src} alt={art.images[0].alt} />
+			<div class="pic toned" style:--tone={toneOf(art.images[0])}>
+				<img src={art.images[0].src} alt={art.images[0].alt} data-art={art.slug} />
+			</div>
 			<div>
-				<span class="eyebrow">You’re buying</span>
-				<h1>{art.title}</h1>
-				<p class="sub">{art.medium}<br />{art.dimensions} · {art.year}</p>
+				<h1 class="work">{art.title}</h1>
+				<p>{art.medium}<br />{art.dimensions}, {art.year}</p>
 			</div>
 		</div>
 		<dl>
@@ -49,110 +49,115 @@
 			<div class="total"><dt>Total</dt><dd>{formatPrice(art.price)}</dd></div>
 		</dl>
 		<p class="assure">
-			Your payment is checked directly with your bank through verify.et. Nothing is charged by this site —
-			you send money from your own banking app.
+			This site never charges you. You send the money yourself from your {method.label} app, and verify.et confirms that it arrived.
 		</p>
 	</aside>
 
 	<form
 		method="POST"
 		class="flow"
+		bind:this={flow}
 		use:enhance={() => {
 			submitting = true;
-			return async ({ update }) => {
+			return async ({ update, result }) => {
 				await update({ reset: false });
 				submitting = false;
+				if (result.type === 'failure') showProblem();
 			};
 		}}
 	>
 		{#if data.mode === 'mock'}
-			<p class="banner dev">Test mode: no real payment is checked. Use a reference starting with <code>TEST</code>.</p>
+			<p class="notice">Test mode: no real payment is checked. Use a reference starting with <code>TEST</code>.</p>
 		{:else if data.mode === 'off'}
-			<p class="banner warn">Online checkout isn’t switched on yet. Email <a class="link" href="mailto:{site.email}">{site.email}</a> to buy this painting.</p>
+			<p class="notice bad">Online checkout isn’t switched on yet. Email <a class="link" href="mailto:{site.email}">{site.email}</a> to buy this painting.</p>
 		{/if}
+
+		<input type="hidden" name="attempt" value={v('attempt') || data.attempt} />
 
 		<!-- Step 1 -->
 		<fieldset>
-			<legend><span class="n">1</span> Send the payment</legend>
-			<div class="tabs" role="radiogroup" aria-label="Payment method">
-				{#each data.methods as m}
-					<label class:on={bank === m.bank}>
-						<input type="radio" name="bank" value={m.bank} bind:group={bank} />
-						{m.label}
-					</label>
-				{/each}
-			</div>
+			<legend>1. Send the payment</legend>
+			{#if data.methods.length > 1}
+				<div class="methods" style:--n={data.methods.length} style:--i={data.methods.findIndex((m) => m.bank === bank)} role="radiogroup" aria-label="Payment method">
+					{#each data.methods as m}
+						<label class:on={bank === m.bank}>
+							<input type="radio" name="bank" value={m.bank} bind:group={bank} />
+							{m.label}
+						</label>
+					{/each}
+				</div>
+			{:else}
+				<input type="hidden" name="bank" value={method.bank} />
+			{/if}
 
+			{#key method.bank}
 			<div class="account">
 				<div class="row">
 					<span class="k">Amount</span>
 					<span class="val amount">{formatPrice(art.price)}</span>
-					<button type="button" class="copy" onclick={() => copy(String(art.price), 'amount')}>
-						{copied === 'amount' ? 'Copied' : 'Copy'}
-					</button>
+					<CopyButton text={String(art.price)} what="amount" />
 				</div>
 				<div class="row">
-					<span class="k">{method.bank === 'telebirr' ? 'Phone' : 'Account'}</span>
+					<span class="k">{method.bank === 'telebirr' ? 'telebirr no.' : 'Account'}</span>
 					<span class="val mono">{method.account}</span>
-					<button type="button" class="copy" onclick={() => copy(method.account, 'account')}>
-						{copied === 'account' ? 'Copied' : 'Copy'}
-					</button>
+					<CopyButton text={method.account} what="account number" />
 				</div>
 				<div class="row">
 					<span class="k">Name</span>
 					<span class="val">{method.accountName}</span>
 				</div>
 			</div>
+			{/key}
 			<p class="hint">Send the exact amount from your {method.label} app, then come back here with your receipt.</p>
 		</fieldset>
 
 		<!-- Step 2 -->
 		<fieldset>
-			<legend><span class="n">2</span> Confirm your payment</legend>
+			<legend>2. Confirm your payment</legend>
 			<div class="field" class:bad={err('reference')}>
 				<label for="reference">{method.referenceLabel}</label>
-				<input id="reference" name="reference" value={v('reference')} autocomplete="off" spellcheck="false" required placeholder={data.mode === 'mock' ? 'TEST' : ''} />
-				<small>{err('reference') ?? method.referenceHint}</small>
+				<input id="reference" aria-invalid={!!err('reference')} aria-describedby="reference-hint" name="reference" value={v('reference')} autocomplete="off" spellcheck="false" required placeholder={data.mode === 'mock' ? 'TEST' : ''} />
+				<small id="reference-hint">{err('reference') ?? method.referenceHint}</small>
 			</div>
 			{#if method.extra?.name === 'accountSuffix'}
 				<div class="field" class:bad={err('accountSuffix')}>
 					<label for="accountSuffix">{method.extra.label}</label>
-					<input id="accountSuffix" name="accountSuffix" value={v('accountSuffix')} inputmode="numeric" required />
-					<small>{err('accountSuffix') ?? method.extra.hint}</small>
+					<input id="accountSuffix" aria-invalid={!!err('accountSuffix')} aria-describedby="accountSuffix-hint" name="accountSuffix" value={v('accountSuffix')} inputmode="numeric" required />
+					<small id="accountSuffix-hint">{err('accountSuffix') ?? method.extra.hint}</small>
 				</div>
 			{:else if method.extra?.name === 'phone'}
 				<div class="field" class:bad={err('payerPhone')}>
 					<label for="payerPhone">{method.extra.label}</label>
-					<input id="payerPhone" name="payerPhone" value={v('payerPhone')} inputmode="tel" required />
-					<small>{err('payerPhone') ?? method.extra.hint}</small>
+					<input id="payerPhone" aria-invalid={!!err('payerPhone')} aria-describedby="payerPhone-hint" name="payerPhone" value={v('payerPhone')} inputmode="tel" required />
+					<small id="payerPhone-hint">{err('payerPhone') ?? method.extra.hint}</small>
 				</div>
 			{/if}
 		</fieldset>
 
 		<!-- Step 3 -->
 		<fieldset>
-			<legend><span class="n">3</span> Where should it go?</legend>
+			<legend>3. Where should it go?</legend>
 			<div class="two">
 				<div class="field" class:bad={err('name')}>
 					<label for="name">Full name</label>
-					<input id="name" name="name" value={v('name')} autocomplete="name" required />
-					{#if err('name')}<small>{err('name')}</small>{/if}
+					<input id="name" aria-invalid={!!err('name')} aria-describedby="name-hint" name="name" value={v('name')} autocomplete="name" required />
+					{#if err('name')}<small id="name-hint">{err('name')}</small>{/if}
 				</div>
 				<div class="field" class:bad={err('phone')}>
 					<label for="phone">Phone</label>
-					<input id="phone" name="phone" value={v('phone')} autocomplete="tel" inputmode="tel" required />
-					{#if err('phone')}<small>{err('phone')}</small>{/if}
+					<input id="phone" aria-invalid={!!err('phone')} aria-describedby="phone-hint" name="phone" value={v('phone')} autocomplete="tel" inputmode="tel" required />
+					{#if err('phone')}<small id="phone-hint">{err('phone')}</small>{/if}
 				</div>
 			</div>
 			<div class="field" class:bad={err('email')}>
 				<label for="email">Email</label>
-				<input id="email" name="email" type="email" value={v('email')} autocomplete="email" required />
-				{#if err('email')}<small>{err('email')}</small>{/if}
+				<input id="email" aria-invalid={!!err('email')} aria-describedby="email-hint" name="email" type="email" value={v('email')} autocomplete="email" required />
+				{#if err('email')}<small id="email-hint">{err('email')}</small>{/if}
 			</div>
 			<div class="field" class:bad={err('address')}>
 				<label for="address">Delivery address or city</label>
-				<input id="address" name="address" value={v('address')} autocomplete="street-address" required />
-				{#if err('address')}<small>{err('address')}</small>{/if}
+				<input id="address" aria-invalid={!!err('address')} aria-describedby="address-hint" name="address" value={v('address')} autocomplete="street-address" required />
+				{#if err('address')}<small id="address-hint">{err('address')}</small>{/if}
 			</div>
 			<div class="field">
 				<label for="note">Note <span class="opt">(optional)</span></label>
@@ -160,68 +165,61 @@
 			</div>
 		</fieldset>
 
+		<div class="place">
 		{#if form?.message}
-			<p class="banner" class:warn={!form.pending} class:info={form.pending} role="alert">{form.message}</p>
+			<p class="notice" class:bad={!form.pending} role="alert" tabindex="-1">{form.message}</p>
 		{/if}
 
 		<button class="btn submit" disabled={submitting || data.mode === 'off'}>
 			{#if submitting}
-				<span class="spin" aria-hidden="true"></span> Checking with your bank…
+				<span class="spinner" aria-hidden="true"></span> Checking your payment…
 			{:else}
-				Verify payment & complete order
+				Verify my payment and place the order
 			{/if}
 		</button>
-		<p class="fine">By completing the order you agree that the painting is reserved for you once your payment is verified.</p>
+		<p class="fine">The painting is reserved for you as soon as the payment is verified.</p>
+		</div>
 	</form>
 </section>
 
 <style>
 	.checkout {
 		display: grid;
-		grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
-		gap: clamp(2rem, 7vw, 7rem);
-		padding-top: clamp(1.5rem, 4vw, 3rem);
+		grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+		gap: clamp(2rem, 8vw, 8rem);
 		align-items: start;
+		padding-top: 0.75rem;
 	}
 
 	.summary {
 		position: sticky;
-		top: 6rem;
-	}
-
-	.back {
-		display: inline-block;
-		font-size: 0.85rem;
-		color: var(--muted);
-		margin-bottom: 2rem;
-	}
-
-	.back:hover {
-		color: var(--ink);
+		top: calc(var(--header) + 0.75rem);
 	}
 
 	.item {
 		display: grid;
-		grid-template-columns: 112px 1fr;
+		grid-template-columns: minmax(0, 3fr) minmax(0, 4fr);
 		gap: 1.5rem;
 		align-items: end;
-		padding-bottom: 2rem;
+		margin-block: 0.75rem 1.75rem;
 	}
 
-	.item img {
-		width: 112px;
-		aspect-ratio: 3 / 4;
-		object-fit: cover;
+	.pic {
+		padding: 1.1rem;
+	}
+
+	.pic img {
+		width: 100%;
+		box-shadow: var(--shadow);
 	}
 
 	h1 {
-		font-size: clamp(2.4rem, 4.5vw, 3.5rem);
-		margin: 0.5rem 0 0.4rem;
+		font-size: clamp(2.2rem, 3.6vw, 3.2rem);
 	}
 
-	.sub {
-		font-size: 0.86rem;
-		color: var(--muted);
+	.item p {
+		margin-top: 0.6rem;
+		color: var(--ink-2);
 	}
 
 	dl {
@@ -232,9 +230,10 @@
 	dl div {
 		display: flex;
 		justify-content: space-between;
-		padding-block: 0.85rem;
+		align-items: baseline;
+		gap: 1rem;
+		padding-block: 0.75rem;
 		border-bottom: 1px solid var(--line);
-		font-size: 0.92rem;
 	}
 
 	dt {
@@ -246,113 +245,129 @@
 		font-variant-numeric: tabular-nums;
 	}
 
-	.total {
-		font-weight: 500;
+	.total dt {
+		color: var(--ink);
+	}
+
+	.total dt,
+	.total dd {
+		font-weight: 600;
 	}
 
 	.total dd {
-		font-family: var(--serif);
-		font-size: 1.6rem;
-		font-weight: 400;
-		line-height: 1;
+		font-size: 1.25rem;
 	}
 
 	.assure {
-		margin-top: 1.5rem;
-		font-size: 0.82rem;
+		max-width: 48ch;
+		margin-top: 1.25rem;
+		font-size: 0.94rem;
 		color: var(--muted);
-		max-width: 44ch;
 	}
 
-	/* Form */
+	/* One form in three steps */
 	.flow {
 		display: grid;
-		gap: 1.25rem;
+		gap: 2.5rem;
+		padding-top: 0.75rem;
 	}
 
 	fieldset {
-		margin: 0;
-		padding: clamp(1.25rem, 3vw, 2rem);
-		border: 1px solid var(--line);
-		background: var(--card);
 		display: grid;
 		gap: 1.1rem;
 		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	fieldset + fieldset {
+		padding-top: 2.25rem;
+		border-top: 1px solid var(--line);
 	}
 
 	legend {
 		float: left;
 		width: 100%;
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		font-family: var(--serif);
-		font-size: 1.65rem;
-		line-height: 1.1;
 		padding: 0;
-		margin-bottom: 0.2rem;
+		font-family: var(--serif);
+		font-size: 1.9rem;
+		line-height: 1.1;
+		letter-spacing: -0.01em;
 	}
 
-	.n {
-		display: inline-grid;
-		place-items: center;
-		width: 1.75rem;
-		height: 1.75rem;
-		border-radius: 50%;
-		border: 1px solid var(--ink);
-		font-family: var(--sans);
-		font-size: 0.78rem;
+	/* The chosen app slides into place */
+	.methods {
+		position: relative;
+		display: grid;
+		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+		border: 1px solid var(--line-2);
+		border-radius: var(--radius);
 	}
 
-	.tabs {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-	}
-
-	.tabs label {
-		padding: 0.55rem 1.1rem;
-		border: 1px solid var(--line);
-		border-radius: 999px;
-		font-size: 0.88rem;
-		cursor: pointer;
-		transition: all 0.2s var(--ease);
-	}
-
-	.tabs label:hover {
-		border-color: var(--ink);
-	}
-
-	.tabs label.on {
+	.methods::before {
+		content: '';
+		position: absolute;
+		inset-block: 0;
+		left: 0;
+		width: calc(100% / var(--n));
 		background: var(--ink);
-		border-color: var(--ink);
+		border-radius: 2px;
+		transform: translateX(calc(100% * var(--i)));
+		transition: transform 0.35s var(--ease-out);
+	}
+
+	.methods label {
+		position: relative;
+		display: grid;
+		place-items: center;
+		min-height: 2.9rem;
+		font-weight: 500;
+		color: var(--ink-2);
+		cursor: pointer;
+		transition: color 0.2s var(--ease);
+	}
+
+	.methods label:hover {
+		color: var(--ink);
+	}
+
+	.methods label.on {
 		color: var(--paper);
 	}
 
-	.tabs input {
+	.methods input {
 		position: absolute;
 		opacity: 0;
 		pointer-events: none;
 	}
 
-	.tabs label:has(input:focus-visible) {
+	.methods label:has(input:focus-visible) {
 		outline: 2px solid var(--accent);
-		outline-offset: 2px;
+		outline-offset: 3px;
 	}
 
 	.account {
-		background: var(--paper);
-		border: 1px solid var(--line);
+		border-radius: var(--radius);
+		background: var(--card);
+		box-shadow: inset 0 0 0 1px var(--line);
+		animation: swap 0.3s var(--ease);
+	}
+
+	@keyframes swap {
+		from {
+			opacity: 0.3;
+		}
 	}
 
 	.row {
 		display: grid;
-		grid-template-columns: 5.5rem 1fr auto;
+		grid-template-columns: 6.5rem minmax(0, 1fr) auto;
 		align-items: center;
-		gap: 1rem;
-		padding: 0.8rem 1rem;
+		gap: 0.75rem;
+		min-height: 3.5rem;
+		padding: 0.3rem 0.5rem 0.3rem 1.1rem;
 		border-bottom: 1px solid var(--line);
-		font-size: 0.95rem;
 	}
 
 	.row:last-child {
@@ -360,70 +375,72 @@
 	}
 
 	.k {
-		font-size: 0.78rem;
+		font-size: 0.94rem;
 		color: var(--muted);
 	}
 
 	.val {
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
 		overflow-wrap: anywhere;
 	}
 
-	.amount {
-		font-weight: 500;
-	}
-
 	.mono {
-		font-variant-numeric: tabular-nums;
-		letter-spacing: 0.04em;
+		font-size: 1.15rem;
+		letter-spacing: 0.02em;
 	}
 
-	.copy {
-		border: 0;
-		background: none;
-		font: inherit;
-		font-size: 0.78rem;
-		color: var(--accent);
-		cursor: pointer;
-		padding: 0.25rem 0;
-	}
-
-	.hint {
-		font-size: 0.84rem;
+	.hint,
+	.fine {
+		font-size: 0.94rem;
 		color: var(--muted);
 	}
 
 	.field {
 		display: grid;
+		align-content: start;
 		gap: 0.4rem;
 	}
 
 	.field label {
-		font-size: 0.82rem;
-		color: var(--ink-2);
+		font-size: 0.94rem;
+		font-weight: 500;
 	}
 
 	.opt {
+		font-weight: 400;
 		color: var(--muted);
 	}
 
 	input:not([type='radio']),
 	textarea {
 		width: 100%;
-		font: inherit;
-		font-size: 1rem;
-		padding: 0.8rem 0.9rem;
-		background: var(--paper);
-		border: 1px solid var(--line);
+		min-height: 3.1rem;
+		padding: 0.7rem 0.9rem;
+		border: 1px solid var(--line-2);
 		border-radius: var(--radius);
+		background: var(--card);
 		color: var(--ink);
-		transition: border-color 0.2s, box-shadow 0.2s;
+		font: inherit;
+		transition:
+			border-color 0.2s var(--ease),
+			box-shadow 0.2s var(--ease);
 	}
 
-	input:focus,
+	input::placeholder {
+		color: var(--muted);
+	}
+
+	input:not([type='radio']):hover,
+	textarea:hover {
+		border-color: var(--muted);
+	}
+
+	input:not([type='radio']):focus,
 	textarea:focus {
 		outline: none;
-		border-color: var(--ink);
-		box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+		border-color: var(--accent);
+		box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
 	}
 
 	textarea {
@@ -431,11 +448,12 @@
 	}
 
 	small {
-		font-size: 0.8rem;
+		font-size: 0.9rem;
+		line-height: 1.45;
 		color: var(--muted);
 	}
 
-	.bad input {
+	.bad input:not([type='radio']) {
 		border-color: var(--danger);
 	}
 
@@ -449,59 +467,14 @@
 		gap: 1.1rem;
 	}
 
-	.banner {
-		padding: 0.9rem 1.1rem;
-		font-size: 0.9rem;
-		border-left: 2px solid var(--ink);
-		background: var(--paper-2);
-	}
-
-	.banner.warn {
-		border-color: var(--danger);
-		background: color-mix(in srgb, var(--danger) 7%, var(--paper));
-	}
-
-	.banner.info {
-		border-color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 7%, var(--paper));
-	}
-
-	.banner.dev {
-		border-color: var(--accent-2);
-		background: color-mix(in srgb, var(--accent-2) 10%, var(--paper));
-	}
-
-	code {
-		font-size: 0.85em;
-		padding: 0.1em 0.35em;
-		background: var(--paper);
+	.place {
+		display: grid;
+		gap: 0.9rem;
 	}
 
 	.submit {
-		height: 3.75rem;
+		min-height: 3.5rem;
 		font-size: 1rem;
-		margin-top: 0.5rem;
-	}
-
-	.spin {
-		width: 1rem;
-		height: 1rem;
-		border: 1.5px solid currentColor;
-		border-right-color: transparent;
-		border-radius: 50%;
-		animation: spin 0.8s linear infinite;
-	}
-
-	@keyframes spin {
-		to {
-			transform: rotate(360deg);
-		}
-	}
-
-	.fine {
-		font-size: 0.78rem;
-		color: var(--muted);
-		text-align: center;
 	}
 
 	@media (max-width: 900px) {
@@ -511,6 +484,12 @@
 		.summary {
 			position: static;
 		}
+		.item {
+			grid-template-columns: 8rem minmax(0, 1fr);
+		}
+		.pic {
+			padding: 0.75rem;
+		}
 	}
 
 	@media (max-width: 520px) {
@@ -518,7 +497,7 @@
 			grid-template-columns: 1fr;
 		}
 		.row {
-			grid-template-columns: 4.5rem 1fr auto;
+			grid-template-columns: 5.2rem minmax(0, 1fr) auto;
 		}
 	}
 </style>

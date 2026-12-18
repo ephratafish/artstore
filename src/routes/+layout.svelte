@@ -2,11 +2,14 @@
 	import '../app.css';
 	import { page } from '$app/state';
 	import { onNavigate } from '$app/navigation';
-	import { site } from '#lib/site.ts';
+	import CopyButton from '#lib/components/CopyButton.svelte';
+	import Icon from '#lib/components/Icon.svelte';
 	import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+	import { pageTransition } from '#lib/motion.ts';
 	import type { LayoutProps } from './$types';
 
-	let { children }: LayoutProps = $props();
+	let { data, children }: LayoutProps = $props();
+	const site = $derived(data.site);
 
 	let y = $state(0);
 	let lastY = 0;
@@ -14,286 +17,220 @@
 	let menuOpen = $state(false);
 
 	const nav = [
-		{ href: '/', label: 'Home' },
 		{ href: '/works', label: 'Works' },
+		{ href: '/videos', label: 'Videos' },
 		{ href: '/about', label: 'About' }
 	];
 
-	// Gentle cross-fade between pages where the browser supports View Transitions
 	onNavigate((navigation) => {
 		menuOpen = false;
-		if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-		return new Promise((resolve) => {
-			document.startViewTransition(async () => {
-				resolve();
-				await navigation.complete;
-			});
-		});
+		hidden = false;
+		return pageTransition(navigation.from?.url, navigation.to?.url, navigation.complete);
 	});
 
 	function onscroll() {
 		y = window.scrollY;
 		// hide the header while scrolling down, bring it back on the way up
+		if (Math.abs(y - lastY) < 4) return;
 		hidden = !menuOpen && y > 400 && y > lastY;
 		lastY = y;
 	}
 
+	// Filter bars sit below the header, and move up when it hides
+	$effect(() => {
+		document.documentElement.dataset.header = hidden ? 'hidden' : 'shown';
+	});
+
+	// The menu covers the page, so the page behind it shouldn't scroll
+	$effect(() => {
+		if (!menuOpen) return;
+		const root = document.documentElement;
+		root.style.overflow = 'hidden';
+		return () => {
+			root.style.overflow = '';
+		};
+	});
+
 	// The studio (login and orders) has its own chrome
 	const isStudio = $derived(page.url.pathname.startsWith('/studio'));
-
-	const isActive = (href: string) => (href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href));
+	const isActive = (href: string) => page.url.pathname.startsWith(href);
 </script>
 
-<svelte:window {onscroll} />
-
-<svelte:head>
-	<title>{site.name} — {site.tagline}</title>
-	<meta name="description" content="Original paintings by {site.name}. View the collection and buy directly from the artist." />
-</svelte:head>
+<svelte:window {onscroll} onkeydown={(e) => e.key === 'Escape' && (menuOpen = false)} />
 
 {#if isStudio}
 	{@render children()}
 {:else}
-<div class="progress" aria-hidden="true"></div>
+	<a href="#main" class="skip">Skip to content</a>
 
-<header class:scrolled={y > 12} class:hidden class:open={menuOpen}>
-	<div class="wrap bar">
-		<a href="/" class="mark" aria-label="{site.name}, home">
-			{site.name}<span class="dot">.</span>
-		</a>
+	<header class:scrolled={y > 12} class:hidden class:open={menuOpen}>
+		<div class="wrap bar">
+			<a href="/" class="mark" aria-label="{site.name}, home">{site.name}</a>
 
-		<nav aria-label="Main">
-			{#each nav as item, i}
-				<a href={item.href} class:active={isActive(item.href)} style:--i={i}>
-					<span class="label"><span>{item.label}</span></span>
-				</a>
-			{/each}
-		</nav>
+			<nav aria-label="Main" id="menu">
+				{#each nav as item, i}
+					<a href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} style:--i={i}>{item.label}</a>
+				{/each}
+				<a href="mailto:{site.email}" style:--i={nav.length}>Contact</a>
+			</nav>
 
-		<div class="right">
-			<a href="mailto:{site.email}" class="talk">Let’s talk</a>
-			<ThemeToggle />
-			<button class="menu" aria-expanded={menuOpen} aria-label="Menu" onclick={() => (menuOpen = !menuOpen)}>
-				<span></span><span></span>
-			</button>
-		</div>
-	</div>
-</header>
-
-<main>
-	{@render children()}
-</main>
-
-<footer>
-	<div class="wrap cta">
-		<span class="eyebrow dash">Commissions & enquiries</span>
-		<a href="mailto:{site.email}" class="huge">
-			<span>Let’s make</span>
-			<span><em>something.</em> <span class="arrow">↗</span></span>
-		</a>
-	</div>
-	<div class="wrap foot">
-		<div class="sign">
-			<span class="name">{site.name}</span>
-			<p>Original paintings, sold directly by the artist. Each piece is one of a kind.</p>
-		</div>
-		<div class="cols">
-			<div>
-				<span class="eyebrow">Explore</span>
-				<a href="/works" class="link">All works</a>
-				<a href="/about" class="link">About</a>
-			</div>
-			<div>
-				<span class="eyebrow">Contact</span>
-				<a href="mailto:{site.email}" class="link">{site.email}</a>
-				<a href={site.instagram} class="link" target="_blank" rel="noreferrer">Instagram</a>
-			</div>
-			<div>
-				<span class="eyebrow">Studio</span>
-				<span>{site.location}</span>
+			<div class="right">
+				<ThemeToggle />
+				<button class="menu" aria-expanded={menuOpen} aria-controls="menu" aria-label={menuOpen ? 'Close menu' : 'Open menu'} onclick={() => (menuOpen = !menuOpen)}>
+					<span></span><span></span>
+				</button>
 			</div>
 		</div>
-	</div>
-	<div class="wrap legal">
-		<span>© {new Date().getFullYear()} {site.name}. All works and images are the artist’s own.</span>
-		<span>Payments verified by verify.et</span>
-	</div>
-</footer>
+	</header>
 
-<button class="top" class:show={y > 900} onclick={() => window.scrollTo({ top: 0 })} aria-label="Back to top">↑</button>
+	<main id="main" tabindex="-1">
+		{@render children()}
+	</main>
+
+	<footer>
+		<div class="wrap contact">
+			<div>
+				<h2>Want something painted for you?</h2>
+				<p>Tell me the subject, the size and where it will hang, and I’ll reply with ideas and a price.</p>
+			</div>
+			<div class="write">
+				<div class="address">
+					<a href="mailto:{site.email}">{site.email}</a>
+					<CopyButton text={site.email} what="email address" quiet />
+				</div>
+				<dl>
+					{#if site.commissions}<div><dt>Commissions</dt><dd>{site.commissions}</dd></div>{/if}
+					{#if site.phone}<div><dt>Phone</dt><dd><a href="tel:{site.phone}" class="link">{site.phone}</a></dd></div>{/if}
+					<div><dt>Studio</dt><dd>{site.location}</dd></div>
+				</dl>
+			</div>
+		</div>
+		<div class="wrap foot">
+			<span>© {new Date().getFullYear()} {site.name}</span>
+			<ul>
+				{#each nav as item}<li><a href={item.href}>{item.label}</a></li>{/each}
+				{#if site.instagram}<li><a href={site.instagram} target="_blank" rel="noreferrer">Instagram <Icon name="out" size={14} class="nudge out" /></a></li>{/if}
+				{#if site.tiktok}<li><a href={site.tiktok} target="_blank" rel="noreferrer">TikTok <Icon name="out" size={14} class="nudge out" /></a></li>{/if}
+			</ul>
+		</div>
+	</footer>
 {/if}
 
 <style>
-	/* Scroll progress, driven by CSS scroll timelines where supported */
-	.progress {
+	.skip {
 		position: fixed;
+		left: 1rem;
 		top: 0;
-		left: 0;
-		right: 0;
-		height: 1.5px;
-		z-index: 60;
-		background: var(--accent);
-		transform-origin: left;
-		transform: scaleX(0);
-		animation: grow linear both;
-		animation-timeline: scroll(root);
+		z-index: 100;
+		padding: 0.6rem 1rem;
+		background: var(--ink);
+		color: var(--paper);
+		border-radius: 0 0 var(--radius) var(--radius);
+		transform: translateY(-110%);
+		transition: transform 0.2s var(--ease);
 	}
 
-	@supports not (animation-timeline: scroll()) {
-		.progress {
-			display: none;
-		}
-	}
-
-	@keyframes grow {
-		to {
-			transform: scaleX(1);
-		}
+	.skip:focus {
+		transform: none;
 	}
 
 	header {
 		position: sticky;
 		top: 0;
 		z-index: 50;
+		view-transition-name: site-header;
 		border-bottom: 1px solid transparent;
 		transition:
-			background 0.4s var(--ease),
-			border-color 0.4s var(--ease),
-			transform 0.6s var(--ease-out);
+			background-color 0.3s var(--ease),
+			border-color 0.3s var(--ease),
+			transform 0.4s var(--ease-out);
 	}
 
-	header.hidden {
+	header.hidden:not(:focus-within) {
 		transform: translateY(-100%);
 	}
 
 	header.scrolled,
 	header.open {
-		background: color-mix(in srgb, var(--paper) 78%, transparent);
-		backdrop-filter: blur(16px) saturate(1.3);
-		-webkit-backdrop-filter: blur(16px) saturate(1.3);
+		background: var(--paper);
 		border-bottom-color: var(--line);
 	}
 
 	.bar {
-		display: grid;
-		grid-template-columns: 1fr auto 1fr;
+		display: flex;
 		align-items: center;
-		height: 4.75rem;
+		gap: 1.5rem;
+		height: var(--header);
 	}
 
 	.mark {
-		justify-self: start;
+		margin-right: auto;
 		font-family: var(--serif);
-		font-size: 1.75rem;
 		font-style: italic;
+		font-size: 1.85rem;
 		line-height: 1;
-		animation: drop 0.9s var(--ease-out) both;
-	}
-
-	.dot {
-		color: var(--accent);
-		display: inline-block;
-		transition: transform 0.5s var(--ease-out);
-	}
-
-	.mark:hover .dot {
-		transform: translateY(-6px);
 	}
 
 	nav {
 		display: flex;
-		gap: 0.25rem;
-		padding: 0.3rem;
-		border: 1px solid var(--line);
-		border-radius: 999px;
-		font-size: 0.86rem;
+		gap: 2rem;
 	}
 
 	nav a {
 		position: relative;
-		padding: 0.4rem 1rem;
-		border-radius: 999px;
-		color: var(--ink-2);
-		transition:
-			color 0.3s,
-			background 0.4s var(--ease);
-		animation: drop 0.9s var(--ease-out) both;
-		animation-delay: calc(var(--i) * 70ms + 100ms);
+		padding-block: 0.6rem;
+		font-size: 0.98rem;
+		color: var(--ink);
 	}
 
-	/* text rolls up on hover: the copy below (text-shadow) slides into place */
-	.label {
-		display: inline-block;
-		overflow: hidden;
-		vertical-align: top;
-		height: 1.4em;
-		line-height: 1.4;
+	/* the underline draws in from the left and leaves to the right */
+	nav a::after {
+		content: '';
+		position: absolute;
+		inset: auto 0 0.45rem;
+		height: 1px;
+		background: currentColor;
+		transform: scaleX(0);
+		transform-origin: right;
+		transition: transform 0.35s var(--ease-out);
 	}
 
-	.label > span {
-		display: block;
-		text-shadow: 0 1.4em 0 currentColor;
-		transition: transform 0.55s var(--ease-out);
-	}
-
-	nav a:hover .label > span {
-		transform: translateY(-1.4em);
-	}
-
-	nav a.active {
-		background: var(--ink);
-		color: var(--paper);
+	nav a:hover::after,
+	nav a[aria-current]::after {
+		transform: none;
+		transform-origin: left;
 	}
 
 	.right {
-		justify-self: end;
 		display: flex;
 		align-items: center;
-		gap: 1rem;
-		animation: drop 0.9s 0.3s var(--ease-out) both;
-	}
-
-	.talk {
-		font-size: 0.86rem;
-		color: var(--ink-2);
-		transition: color 0.3s;
-	}
-
-	.talk:hover {
-		color: var(--accent);
-	}
-
-	@keyframes drop {
-		from {
-			opacity: 0;
-			transform: translateY(-10px);
-		}
+		margin-right: -0.7rem;
 	}
 
 	.menu {
 		display: none;
-		width: 40px;
-		height: 40px;
+		position: relative;
+		width: 44px;
+		height: 44px;
 		border: 0;
 		background: none;
 		cursor: pointer;
-		position: relative;
 	}
 
 	.menu span {
 		position: absolute;
-		left: 10px;
-		right: 10px;
+		left: 11px;
+		right: 11px;
 		height: 1.5px;
 		background: var(--ink);
-		transition: transform 0.4s var(--ease-out);
+		transition: transform 0.35s var(--ease-out);
 	}
 
 	.menu span:first-child {
-		top: 16px;
+		top: 18px;
 	}
 	.menu span:last-child {
-		top: 23px;
+		top: 25px;
 	}
 
 	.open .menu span:first-child {
@@ -303,203 +240,152 @@
 		transform: translateY(-3.5px) rotate(-45deg);
 	}
 
-	@media (max-width: 760px) {
-		.bar {
-			grid-template-columns: 1fr auto;
-		}
+	@media (max-width: 700px) {
 		.menu {
 			display: block;
 		}
-		.talk {
-			display: none;
-		}
-		.right {
-			gap: 0.5rem;
-		}
 		nav {
 			position: absolute;
-			top: 4.75rem;
+			top: var(--header);
 			left: 0;
 			right: 0;
-			height: calc(100dvh - 4.75rem);
+			height: calc(100dvh - var(--header));
 			flex-direction: column;
 			gap: 0;
-			padding: 1.5rem var(--gutter);
-			border: 0;
-			border-radius: 0;
+			padding: 1rem var(--gutter);
 			background: var(--paper);
 			visibility: hidden;
 			opacity: 0;
 			transition:
-				opacity 0.4s var(--ease),
-				visibility 0.4s;
+				opacity 0.25s var(--ease),
+				visibility 0.25s;
 		}
 		.open nav {
 			visibility: visible;
 			opacity: 1;
 		}
 		nav a {
-			font-family: var(--serif);
-			font-size: 3rem;
-			padding: 0.3rem 0;
-			color: var(--ink);
-			border-radius: 0;
+			padding: 1rem 0;
 			border-bottom: 1px solid var(--line);
-			animation: none;
-			transform: translateY(16px);
-			opacity: 0;
-			transition:
-				transform 0.6s var(--ease-out),
-				opacity 0.6s var(--ease-out);
-			transition-delay: calc(var(--i) * 60ms);
+			font-family: var(--serif);
+			font-size: 2.4rem;
+			line-height: 1.2;
+			transform: translateY(10px);
+			transition: transform 0.5s var(--ease-out) calc(var(--i) * 40ms);
 		}
 		.open nav a {
 			transform: none;
-			opacity: 1;
 		}
-		nav a.active {
-			background: none;
-			color: var(--accent);
+		nav a::after {
+			display: none;
 		}
-		.label {
-			height: auto;
-		}
-		.label > span {
-			text-shadow: none;
-		}
-		nav a:hover .label > span {
-			transform: none;
+		nav a[aria-current] {
+			font-style: italic;
 		}
 	}
 
 	main {
 		min-height: 70vh;
+		outline: none;
 	}
 
-	/* Footer */
 	footer {
-		margin-top: clamp(6rem, 14vw, 12rem);
-		background: var(--paper-2);
+		margin-top: var(--section);
 		border-top: 1px solid var(--line);
-		padding-top: clamp(4rem, 9vw, 7rem);
 	}
 
-	.cta {
-		padding-bottom: clamp(4rem, 8vw, 6rem);
-		border-bottom: 1px solid var(--line);
+	.contact {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 2.5rem clamp(2rem, 6vw, 6rem);
+		padding-block: clamp(3.5rem, 8vw, 7rem);
 	}
 
-	.huge {
-		display: block;
-		margin-top: 1.5rem;
-		font-family: var(--serif);
-		font-size: clamp(3.4rem, 11vw, 10rem);
-		line-height: 0.92;
-		letter-spacing: -0.02em;
+	.contact h2 {
+		max-width: 13ch;
 	}
 
-	.huge > span {
-		display: block;
+	.contact p {
+		max-width: 42ch;
+		margin-top: 1.1rem;
+		color: var(--ink-2);
 	}
 
-	.huge em {
-		color: var(--accent);
+	.address {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+		border-bottom: 1px solid var(--line-2);
+		transition: border-color 0.25s var(--ease);
 	}
 
-	.arrow {
-		display: inline-block;
-		font-family: var(--sans);
-		font-size: 0.4em;
-		vertical-align: middle;
-		transition: transform 0.6s var(--ease-out);
+	.address:hover {
+		border-color: var(--ink);
 	}
 
-	.huge:hover .arrow {
-		transform: translate(0.15em, -0.15em) rotate(0deg);
+	.address a {
+		flex: 1;
+		min-width: 0;
+		padding-block: 0.7rem;
+		font-size: clamp(1.1rem, 1.9vw, 1.5rem);
+		overflow-wrap: anywhere;
+	}
+
+	dl {
+		display: grid;
+		gap: 0.5rem;
+		margin: 1.5rem 0 0;
+	}
+
+	dl div {
+		display: grid;
+		grid-template-columns: 8rem 1fr;
+		gap: 1rem;
+	}
+
+	dt {
+		color: var(--muted);
+	}
+
+	dd {
+		margin: 0;
 	}
 
 	.foot {
 		display: flex;
 		justify-content: space-between;
-		gap: 3rem;
-		flex-wrap: wrap;
-		padding-block: 3.5rem;
-	}
-
-	.name {
-		display: block;
-		font-family: var(--serif);
-		font-style: italic;
-		font-size: 2.4rem;
-		line-height: 1;
-		margin-bottom: 0.9rem;
-	}
-
-	.sign p {
-		color: var(--muted);
-		max-width: 34ch;
-		font-size: 0.9rem;
-	}
-
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: clamp(2rem, 6vw, 5rem);
-	}
-
-	.cols div {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.45rem;
-		font-size: 0.9rem;
-	}
-
-	.cols .eyebrow {
-		margin-bottom: 0.4rem;
-	}
-
-	.legal {
-		display: flex;
-		justify-content: space-between;
+		align-items: center;
 		flex-wrap: wrap;
 		gap: 0.5rem 2rem;
-		padding-block: 1.5rem;
-		border-top: 1px solid var(--line);
-		font-size: 0.75rem;
+		padding-block: 1.25rem 1.75rem;
+		font-size: 0.94rem;
 		color: var(--muted);
 	}
 
-	.top {
-		position: fixed;
-		right: clamp(1rem, 3vw, 2rem);
-		bottom: clamp(1rem, 3vw, 2rem);
-		z-index: 40;
-		width: 46px;
-		height: 46px;
-		border-radius: 50%;
-		border: 1px solid var(--line-2);
-		background: color-mix(in srgb, var(--paper) 80%, transparent);
-		backdrop-filter: blur(10px);
+	.foot ul {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 1.6rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.foot li a {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3em;
+		min-height: 2.75rem;
+		transition: color 0.2s var(--ease);
+	}
+
+	.foot li a:hover {
 		color: var(--ink);
-		cursor: pointer;
-		opacity: 0;
-		transform: translateY(12px);
-		pointer-events: none;
-		transition:
-			opacity 0.4s var(--ease),
-			transform 0.5s var(--ease-out),
-			border-color 0.3s;
 	}
 
-	.top.show {
-		opacity: 1;
-		transform: none;
-		pointer-events: auto;
-	}
-
-	.top:hover {
-		border-color: var(--accent);
-		transform: translateY(-3px);
+	@media (max-width: 760px) {
+		.contact {
+			grid-template-columns: 1fr;
+		}
 	}
 </style>

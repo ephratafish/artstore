@@ -1,0 +1,250 @@
+/* Shared by the studio pages. Scoped to .studio so it never touches the public site. */
+.studio h1 {
+	font-size: clamp(2rem, 4vw, 2.6rem);
+}
+
+.studio h2 {
+	font-family: var(--sans);
+	font-size: 1.1rem;
+	font-weight: 600;
+	line-height: 1.35;
+	letter-spacing: 0;
+}
+
+.studio .top {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: end;
+	gap: 1rem 2rem;
+	margin-bottom: 1.75rem;
+}
+
+.studio .top p {
+	max-width: 62ch;
+	margin-top: 0.4rem;
+	color: var(--ink-2);
+}
+
+.studio .muted {
+	color: var(--muted);
+	font-size: 0.94rem;
+}
+
+.studio .notice {
+	margin-bottom: 1.5rem;
+}
+
+/* A part of a form: what it is on the left, the fields on the right */
+.studio .panel {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 8fr);
+	gap: 1.25rem clamp(1.5rem, 5vw, 4rem);
+	padding-block: 2rem;
+	border-top: 1px solid var(--line);
+}
+
+.studio .panel > header p {
+	margin-top: 0.3rem;
+	font-size: 0.94rem;
+	color: var(--muted);
+}
+
+.studio .panel > .fields {
+	display: grid;
+	gap: 1.25rem;
+	min-width: 0;
+	max-width: 760px;
+}
+
+.studio .two {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+	gap: 1.25rem;
+}
+
+.studio .field {
+	display: grid;
+	align-content: start;
+	gap: 0.4rem;
+	font-size: 0.94rem;
+	font-weight: 500;
+}
+
+.studio .field small {
+	color: var(--muted);
+	font-size: 0.88rem;
+	font-weight: 400;
+	line-height: 1.45;
+}
+
+.studio .field.bad small,
+.studio .problem {
+	color: var(--danger);
+	font-size: 0.94rem;
+}
+
+.studio :is(.field, .search) :is(input, select, textarea) {
+	width: 100%;
+	min-height: 2.75rem;
+	padding: 0.55rem 0.8rem;
+	border: 1px solid var(--line-2);
+	border-radius: var(--radius);
+	background: var(--card);
+	color: var(--ink);
+	font: inherit;
+	font-size: 1rem;
+	font-weight: 400;
+	transition:
+		border-color 0.15s var(--ease),
+		box-shadow 0.15s var(--ease);
+}
+
+.studio .field textarea {
+	line-height: 1.55;
+	resize: vertical;
+	field-sizing: content;
+}
+
+.studio :is(.field, .search) :is(input, select, textarea):hover {
+	border-color: var(--muted);
+}
+
+.studio :is(.field, .search) :is(input, select, textarea):focus {
+	outline: none;
+	border-color: var(--accent);
+	box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 22%, transparent);
+}
+
+.studio .field.bad :is(input, select, textarea) {
+	border-color: var(--danger);
+}
+
+.studio :is(input, textarea)::placeholder {
+	color: var(--muted);
+}
+
+/* A checkbox shown as a switch */
+.studio .check {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 0.85rem;
+	align-items: start;
+	cursor: pointer;
+}
+
+.studio .check input {
+	appearance: none;
+	position: relative;
+	width: 2.5rem;
+	height: 1.5rem;
+	margin: 0;
+	border: 1px solid var(--line-2);
+	border-radius: 1rem;
+	background: var(--raise);
+	cursor: pointer;
+	transition:
+		background-color 0.2s var(--ease),
+		border-color 0.2s var(--ease);
+}
+
+.studio .check input::before {
+	content: '';
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 1rem;
+	height: 1rem;
+	border-radius: 50%;
+	background: var(--muted);
+	transition:
+		transform 0.25s var(--ease-out),
+		background-color 0.2s var(--ease);
+}
+
+.studio .check input:checked {
+	border-color: var(--accent);
+	background: var(--accent);
+}
+
+.studio .check input:checked::before {
+	background: var(--on-accent);
+	transform: translateX(1rem);
+}
+
+.studio .check input:focus-visible {
+	border-radius: 1rem;
+}
+
+.studio .check small {
+	display: block;
+	color: var(--muted);
+	font-size: 0.9rem;
+}
+
+.studio .small {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.45rem;
+	min-width: 2.75rem;
+	min-height: 2.75rem;
+	padding: 0 0.95rem;
+	border: 1px solid var(--line-2);
+	border-radius: var(--radius);
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	font-size: 0.94rem;
+	font-weight: 400;
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color 0.15s var(--ease),
+		border-color 0.15s var(--ease),
+		color 0.15s var(--ease);
+}
+
+.studio .small.icon {
+	padding: 0;
+}
+
+.studio .small:hover {
+	background: var(--raise);
+}
+
+.studio .small.danger:hover {
+	border-color: var(--danger);
+	color: var(--danger);
+}
+
+.studio .small:disabled {
+	opacity: 0.35;
+	pointer-events: none;
+}
+
+.studio .filepick input {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.studio .filepick:has(input:focus-visible) {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
+}
+
+.studio .bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.6rem;
+}
+
+@media (max-width: 800px) {
+	.studio .panel {
+		grid-template-columns: 1fr;
+	}
+}

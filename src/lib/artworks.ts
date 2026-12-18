@@ -4,9 +4,11 @@ export interface ArtworkImage {
 	/** width / height */
 	ratio: number;
 	caption?: string;
+	/** The painting's main colour, e.g. #23567a. Shown behind it and while it loads. */
+	tone?: string;
 }
 
-export type SeriesSlug = 'joy' | 'wildlife' | 'figures';
+export type SeriesSlug = 'joy' | 'wildlife' | 'figures' | 'sea';
 
 export interface Series {
 	slug: SeriesSlug;
@@ -25,6 +27,8 @@ export interface Artwork {
 	price: number;
 	/** Mark true to show it as sold without an order (e.g. sold offline). */
 	sold?: boolean;
+	/** Kept in the studio but not shown on the site. */
+	hidden?: boolean;
 	description: string;
 	images: ArtworkImage[];
 }
@@ -32,7 +36,8 @@ export interface Artwork {
 export const series: Series[] = [
 	{ slug: 'joy', title: 'Joy', blurb: 'Faces caught mid-laugh, colour breaking loose around them.' },
 	{ slug: 'wildlife', title: 'Wildlife', blurb: 'Animals painted head-on — still, heavy, watchful. Gold leaf and drips.' },
-	{ slug: 'figures', title: 'Figures', blurb: 'Faces folded into each other in angular planes of colour.' }
+	{ slug: 'figures', title: 'Figures', blurb: 'Faces folded into each other in angular planes of colour.' },
+	{ slug: 'sea', title: 'Sea', blurb: 'Deep water and gold light — things that hold steady while everything moves.' }
 ];
 
 const img = (file: string, w: number, h: number, alt: string, caption?: string): ArtworkImage => ({
@@ -48,13 +53,16 @@ const G = img('gold-and-indigo.jpg', 774, 1322, 'Painting of an elephant facing 
 const GW = img('gold-and-indigo-wall.jpg', 1164, 1504, 'The painting leaning against a stone wall', 'Against the studio wall');
 const T = img('three-voices-room.jpg', 1168, 1517, 'Painting of three stylised overlapping faces hanging framed above a bench in a bright room');
 const TD = img('three-voices.jpg', 420, 539, 'Detail of three stylised overlapping faces', 'Detail');
+const L = img('lighthouse.webp', 2000, 1338, 'Painting of a lighthouse on a rocky headland above curling navy and gold waves, under a gold sun and ribbon-like clouds');
+const A = img('anchor.webp', 1380, 2000, 'Underwater painting of an anchor resting on the seabed, its chain rising to the gold-edged hull of a ship above');
 
 /*
- * TODO: Only the first three are real, distinct paintings. The rest are placeholder
+ * Starting point only: once anything is saved in /studio/works, the saved list is used instead.
+ * TODO: Only the first five are real, distinct paintings. The rest are placeholder
  * clones (crops of the same photos) so the gallery looks full — replace them with
  * real work as you photograph it. Titles, sizes, prices and text are all placeholders.
  */
-export const artworks: Artwork[] = [
+export const defaultArtworks: Artwork[] = [
 	{
 		slug: 'unbound',
 		title: 'Unbound',
@@ -90,6 +98,32 @@ export const artworks: Artwork[] = [
 		description:
 			'Three faces folded into one another in angular planes of plum, teal and amber. Each looks somewhere different. A painting about closeness, and about how many people one person can carry.',
 		images: [T, TD]
+	},
+	{
+		// TODO: confirm title, year, medium, size and price
+		slug: 'lighthouse',
+		title: 'Lighthouse',
+		series: 'sea',
+		year: 2026,
+		medium: 'Acrylic on canvas',
+		dimensions: '60 × 90 cm',
+		price: 40000,
+		description:
+			'A lighthouse holds its ground while the sea curls up around it in navy, cream and gold. Its beam cuts across the sky towards a heavy gold sun, and the clouds move like water.',
+		images: [L]
+	},
+	{
+		// TODO: confirm title, year, medium, size and price
+		slug: 'anchor',
+		title: 'Anchor',
+		series: 'sea',
+		year: 2026,
+		medium: 'Acrylic on canvas',
+		dimensions: '90 × 60 cm',
+		price: 40000,
+		description:
+			'Seen from the seabed: an anchor at rest, its chain climbing through shafts of light to the hull above. Gold breaks across the surface; down here, everything is still.',
+		images: [A]
 	},
 	{
 		slug: 'laughter-study',
@@ -203,9 +237,27 @@ export const artworks: Artwork[] = [
 	}
 ];
 
-export function getArtwork(slug: string) {
-	return artworks.find((a) => a.slug === slug);
-}
+// Colours for the images that ship with the site; uploads get theirs in upload.ts
+const tones: Record<string, string> = {
+	'/art/unbound.jpg': '#a9613c',
+	'/art/unbound-easel.jpg': '#96613e',
+	'/art/gold-and-indigo.jpg': '#27496e',
+	'/art/gold-and-indigo-wall.jpg': '#3d4a5a',
+	'/art/three-voices-room.jpg': '#85674f',
+	'/art/three-voices.jpg': '#7c5a48',
+	'/art/lighthouse.webp': '#3a527e',
+	'/art/anchor.webp': '#23567a',
+	'/art/laughter-study.jpg': '#ad6234',
+	'/art/elder.jpg': '#334f70',
+	'/art/bloom.jpg': '#a8643f',
+	'/art/gathering.jpg': '#7d6a5c',
+	'/art/gold-leaf.jpg': '#1f4062',
+	'/art/cobalt.jpg': '#1b6d9c',
+	'/img/portrait.webp': '#8a6a35'
+};
+
+export const toneOf = (image: { src: string; tone?: string } | undefined) =>
+	image?.tone ?? tones[image?.src ?? ''] ?? '#6f675c';
 
 export function getSeries(slug: string) {
 	return series.find((s) => s.slug === slug);

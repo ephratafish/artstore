@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { ArtworkImage } from '#lib/artworks.ts';
-	import { fade } from 'svelte/transition';
+	import Icon from './Icon.svelte';
 
 	let {
 		images,
@@ -9,131 +9,187 @@
 		title
 	}: { images: ArtworkImage[]; index?: number; open?: boolean; title: string } = $props();
 
-	const prev = () => (index = (index - 1 + images.length) % images.length);
-	const next = () => (index = (index + 1) % images.length);
+	let dialog = $state<HTMLDialogElement>();
+	const image = $derived(images[index] ?? images[0]);
+
+	// A native dialog: it keeps focus inside, closes on Escape and hands focus back
+	$effect(() => {
+		if (!open) return dialog?.close();
+		dialog?.showModal();
+		const root = document.documentElement;
+		const overflow = root.style.overflow;
+		root.style.overflow = 'hidden';
+		return () => {
+			root.style.overflow = overflow;
+		};
+	});
+
+	const go = (by: number) => (index = (index + by + images.length) % images.length);
 
 	function onkeydown(e: KeyboardEvent) {
-		if (!open) return;
-		if (e.key === 'Escape') open = false;
-		if (e.key === 'ArrowLeft') prev();
-		if (e.key === 'ArrowRight') next();
+		if (images.length < 2) return;
+		if (e.key === 'ArrowLeft') go(-1);
+		if (e.key === 'ArrowRight') go(1);
 	}
 
-	const focus = (node: HTMLElement) => node.focus();
+	let startX = 0;
+	let swiped = false;
+	function onpointerup(e: PointerEvent) {
+		const moved = e.clientX - startX;
+		swiped = Math.abs(moved) > 50;
+		if (swiped && images.length > 1) go(moved < 0 ? 1 : -1);
+	}
+
+	function onclick(e: MouseEvent) {
+		if (!swiped && !(e.target as HTMLElement).closest('button')) open = false;
+	}
 </script>
 
-<svelte:window {onkeydown} />
-
-{#if open}
-	<div class="lightbox" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" transition:fade={{ duration: 300 }} {@attach focus}>
-		<button class="bg" onclick={() => (open = false)} aria-label="Close"></button>
-		{#key index}
-			<figure in:fade={{ duration: 400 }}>
-				<img src={images[index].src} alt={images[index].alt} />
-				<figcaption>{title}{images[index].caption ? ` — ${images[index].caption}` : ''} · {index + 1}/{images.length}</figcaption>
-			</figure>
-		{/key}
-		<button class="close" onclick={() => (open = false)} aria-label="Close">×</button>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions (clicking anywhere closes it; Escape and the button do the same) -->
+<dialog
+	bind:this={dialog}
+	aria-label={title}
+	onclose={() => (open = false)}
+	onpointerdown={(e) => (startX = e.clientX)}
+	{onkeydown}
+	{onpointerup}
+	{onclick}
+>
+	{#if open}
+		<figure>
+			{#key image.src}
+				<img src={image.src} alt={image.alt} draggable="false" />
+			{/key}
+			<figcaption>
+				<span><span class="work">{title}</span>{image.caption ? `, ${image.caption.toLowerCase()}` : ''}</span>
+				{#if images.length > 1}<span class="count">{index + 1} of {images.length}</span>{/if}
+			</figcaption>
+		</figure>
 		{#if images.length > 1}
-			<button class="nav l" onclick={prev} aria-label="Previous image">←</button>
-			<button class="nav r" onclick={next} aria-label="Next image">→</button>
+			<button class="prev" onclick={() => go(-1)} aria-label="Previous image"><Icon name="left" size={22} /></button>
+			<button class="next" onclick={() => go(1)} aria-label="Next image"><Icon name="right" size={22} /></button>
 		{/if}
-	</div>
-{/if}
+	{/if}
+	<button class="close" onclick={() => (open = false)} aria-label="Close"><Icon name="close" size={22} /></button>
+</dialog>
 
 <style>
-	.lightbox {
-		position: fixed;
-		inset: 0;
-		z-index: 150;
-		display: grid;
-		place-items: center;
-		padding: clamp(1rem, 5vw, 4rem);
+	/* Always dark: nothing but the painting */
+	dialog {
+		width: 100vw;
+		height: 100dvh;
+		max-width: none;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: #0b0a0a;
+		color: #f0ece4;
+		cursor: zoom-out;
+		touch-action: pan-y pinch-zoom;
+		opacity: 0;
+		transition:
+			opacity 0.25s var(--ease),
+			display 0.25s allow-discrete,
+			overlay 0.25s allow-discrete;
 	}
 
-	.bg {
-		position: absolute;
-		inset: 0;
-		border: 0;
-		background: rgb(8 7 6 / 0.95);
-		backdrop-filter: blur(6px);
-		cursor: zoom-out;
+	dialog[open] {
+		opacity: 1;
+	}
+
+	@starting-style {
+		dialog[open] {
+			opacity: 0;
+		}
 	}
 
 	figure {
-		position: relative;
-		margin: 0;
 		display: grid;
-		gap: 0.9rem;
-		justify-items: center;
-		max-height: 100%;
-		pointer-events: none;
+		grid-template-rows: minmax(0, 1fr) auto;
+		height: 100%;
+		margin: 0;
 	}
 
 	img {
-		max-width: min(100%, 1200px);
-		max-height: calc(100vh - 8rem);
+		width: 100%;
+		height: 100%;
+		padding: 1.5rem clamp(1rem, 7vw, 6rem) 0;
 		object-fit: contain;
-		box-shadow: 0 40px 80px -30px rgb(0 0 0 / 0.9);
-		animation: zoom 0.6s var(--ease-out);
+		animation: arrive 0.45s var(--ease-out);
 	}
 
-	@keyframes zoom {
+	@keyframes arrive {
 		from {
-			transform: scale(0.96);
+			opacity: 0;
+			transform: scale(0.98);
 		}
 	}
 
 	figcaption {
-		font-size: 0.8rem;
-		color: rgb(239 233 223 / 0.6);
+		display: flex;
+		justify-content: center;
+		align-items: baseline;
+		gap: 1.25rem;
+		padding: 1rem 4.5rem calc(1.4rem + env(safe-area-inset-bottom));
+		font-size: 0.94rem;
 	}
 
-	button:not(.bg) {
+	figcaption .work {
+		font-size: 1.2rem;
+	}
+
+	.count {
+		color: #a59d91;
+		white-space: nowrap;
+		font-variant-numeric: tabular-nums;
+	}
+
+	button {
 		position: absolute;
+		display: grid;
+		place-items: center;
 		width: 48px;
 		height: 48px;
-		border-radius: 50%;
-		border: 1px solid rgb(239 233 223 / 0.2);
-		background: rgb(14 13 11 / 0.4);
-		color: #efe9df;
-		font-size: 1.1rem;
+		border: 0;
+		border-radius: var(--radius);
+		background: rgb(11 10 10 / 0.6);
+		color: inherit;
 		cursor: pointer;
-		transition:
-			background 0.3s,
-			transform 0.4s var(--ease-out);
+		transition: background-color 0.2s var(--ease);
 	}
 
-	button:not(.bg):hover {
-		background: rgb(239 233 223 / 0.12);
+	button:hover {
+		background: #2a2826;
+	}
+
+	button:focus-visible {
+		outline-color: #f0ece4;
 	}
 
 	.close {
 		top: 1rem;
 		right: 1rem;
-		font-size: 1.6rem !important;
 	}
 
-	.close:hover {
-		transform: rotate(90deg);
+	.prev,
+	.next {
+		top: calc(50% - 24px);
 	}
 
-	.nav {
-		top: 50%;
-		translate: 0 -50%;
-	}
-
-	.l {
+	.prev {
 		left: 1rem;
 	}
-	.r {
+
+	.next {
 		right: 1rem;
 	}
 
-	.l:hover {
-		transform: translateX(-3px);
-	}
-	.r:hover {
-		transform: translateX(3px);
+	@media (max-width: 700px) {
+		.prev,
+		.next {
+			top: auto;
+			bottom: calc(0.6rem + env(safe-area-inset-bottom));
+		}
 	}
 </style>

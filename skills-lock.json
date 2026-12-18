@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "verify-et-api": {
+      "commit": "7da71703623ee3b029cf286b82c035f0a058da1f",
+      "computedHash": "0b131ec1b5b4441c5e392d4509d2d4555e9f5065897cdc014dcf0c5dbb48821a",
+      "skillPath": "skills/verify-et-api/SKILL.md",
+      "source": "NegusNati/verify-et-api",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

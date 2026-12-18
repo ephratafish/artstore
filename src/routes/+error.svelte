@@ -1,24 +1,55 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import Icon from '#lib/components/Icon.svelte';
+
+	const missing = $derived(page.status === 404);
 </script>
 
-<section class="wrap err">
-	<span class="eyebrow">{page.status}</span>
-	<h1>{page.status === 404 ? 'Nothing hanging here.' : 'Something went wrong.'}</h1>
-	<p>{page.error?.message}</p>
-	<a href="/works" class="btn">Back to the works</a>
+<svelte:head>
+	<title>{missing ? 'Not found' : 'Something went wrong'} — {page.data.site?.name ?? 'Ephrata'}</title>
+</svelte:head>
+
+<section class="wrap">
+	<div class="space" aria-hidden="true"></div>
+	<div>
+		<h1>{missing ? 'Nothing hangs here.' : 'Something went wrong.'}</h1>
+		<p>
+			{#if missing}This page may have moved, or the painting may have been taken down.{:else}That’s on this site, not on you. Try again in a moment.{/if}
+		</p>
+		<a href="/works" class="btn">See the paintings <Icon name="right" class="nudge" /></a>
+	</div>
 </section>
 
 <style>
-	.err {
-		padding-top: clamp(4rem, 12vw, 9rem);
+	section {
+		display: grid;
+		grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+		gap: clamp(2rem, 7vw, 7rem);
+		align-items: center;
+		padding-top: clamp(2.5rem, 7vw, 6rem);
 	}
-	h1 {
-		font-size: clamp(3rem, 8vw, 6rem);
-		margin: 1rem 0 1.25rem;
+
+	/* an empty spot on the wall, a shade lighter where a painting used to be */
+	.space {
+		max-width: 300px;
+		width: 100%;
+		aspect-ratio: 3 / 4;
+		background: var(--paper-2);
+		outline: 1px solid var(--line);
 	}
+
 	p {
+		max-width: 44ch;
+		margin: 1.25rem 0 2rem;
 		color: var(--ink-2);
-		margin-bottom: 2rem;
+	}
+
+	@media (max-width: 700px) {
+		section {
+			grid-template-columns: 1fr;
+		}
+		.space {
+			max-width: 160px;
+		}
 	}
 </style>

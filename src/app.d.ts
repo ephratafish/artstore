@@ -4,8 +4,17 @@ declare global {
 	namespace App {
 		// interface Error {}
 		// interface Locals {}
-		// interface PageData {}
-		// interface PageState {}
+		/** Comes from the root +layout.server.ts, so every page has it. */
+		interface PageData {
+			site: import('#lib/site.ts').Site;
+			/** Paintings shown on the site (hidden ones never leave the server). */
+			artworks: import('#lib/artworks.ts').Artwork[];
+			sold: string[];
+		}
+		interface PageState {
+			/** TikTok id of the video open on /videos */
+			video?: string;
+		}
 		// interface Platform {}
 	}
 }

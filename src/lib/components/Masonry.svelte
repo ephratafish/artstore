@@ -11,9 +11,9 @@
 		ratio,
 		item,
 		breakpoints = { 0: 1, 560: 2, 980: 3 },
-		gap = 'clamp(1.25rem, 2.6vw, 2.25rem)',
+		gap = 'clamp(1.25rem, 2.6vw, 2.5rem)',
 		/** extra height per item (as a fraction of column width) for the caption under the image */
-		captionSpace = 0.24
+		captionSpace = 0.22
 	}: {
 		items: T[];
 		ratio: (item: T) => number;

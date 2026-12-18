@@ -1,10 +1,10 @@
-import { site } from './site.ts';
+import type { Site } from './site.ts';
 
 // TODO: adjust answers to how you actually work.
-export const faq = [
+export const faq = (site: Site) => [
 	{
 		q: 'How does paying work?',
-		a: 'At checkout you’ll see my CBE, telebirr or Bank of Abyssinia details. Send the amount from your own banking app, then paste the transaction reference. It’s checked with the bank in seconds through verify.et, and the painting is reserved for you straight away.'
+		a: 'At checkout you’ll see my telebirr and CBE details. Send the amount from your own app, then paste the transaction number or receipt link from the SMS. It’s checked in seconds through verify.et, and the painting is reserved for you straight away.'
 	},
 	{
 		q: 'Is my payment safe?',
@@ -27,5 +27,3 @@ export const faq = [
 		a: 'If two people pay at the same moment, the second payment is recorded and refunded in full. You’ll be told on screen and I’ll contact you the same day.'
 	}
 ];
-
-export const marqueeWords = ['Acrylic', 'Gold leaf', 'Portraits', 'Wildlife', 'Originals only', 'Signed', 'Addis Ababa', 'Colour first'];

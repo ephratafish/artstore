@@ -1,16 +1,13 @@
 <script lang="ts">
-	import { reveal } from '#lib/reveal.ts';
+	import Icon from './Icon.svelte';
 
 	let { items }: { items: { q: string; a: string }[] } = $props();
 </script>
 
 <div class="faq">
-	{#each items as { q, a }, i}
-		<details {@attach reveal(i * 60)}>
-			<summary>
-				<span class="q">{q}</span>
-				<span class="icon" aria-hidden="true"></span>
-			</summary>
+	{#each items as { q, a } (q)}
+		<details name="faq">
+			<summary>{q}<Icon name="chevron" size={20} /></summary>
 			<p>{a}</p>
 		</details>
 	{/each}
@@ -25,13 +22,13 @@
 		border-bottom: 1px solid var(--line);
 	}
 
-	/* smooth open/close where supported (Chromium) */
+	/* opens smoothly where the browser can animate it */
 	details::details-content {
 		block-size: 0;
 		overflow: hidden;
 		transition:
-			block-size 0.5s var(--ease-out),
-			content-visibility 0.5s allow-discrete;
+			block-size 0.4s var(--ease-out),
+			content-visibility 0.4s allow-discrete;
 	}
 
 	details[open]::details-content {
@@ -43,7 +40,10 @@
 		justify-content: space-between;
 		align-items: center;
 		gap: 1.5rem;
-		padding-block: 1.4rem;
+		padding-block: 1.15rem;
+		font-size: 1.1rem;
+		font-weight: 500;
+		line-height: 1.35;
 		cursor: pointer;
 		list-style: none;
 	}
@@ -52,48 +52,18 @@
 		display: none;
 	}
 
-	.q {
-		font-family: var(--serif);
-		font-size: clamp(1.35rem, 2.2vw, 1.75rem);
-		line-height: 1.15;
+	summary > :global(svg) {
+		color: var(--muted);
 		transition:
-			color 0.3s,
-			transform 0.5s var(--ease-out);
+			transform 0.4s var(--ease-out),
+			color 0.2s var(--ease);
 	}
 
-	summary:hover .q {
-		color: var(--accent);
-		transform: translateX(6px);
+	summary:hover > :global(svg) {
+		color: var(--ink);
 	}
 
-	.icon {
-		position: relative;
-		flex: none;
-		width: 14px;
-		height: 14px;
-	}
-
-	.icon::before,
-	.icon::after {
-		content: '';
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: 50%;
-		height: 1px;
-		background: var(--ink);
-		transition: transform 0.5s var(--ease-out);
-	}
-
-	.icon::after {
-		transform: rotate(90deg);
-	}
-
-	details[open] .icon::after {
-		transform: rotate(0deg);
-	}
-
-	details[open] .icon::before {
+	details[open] summary > :global(svg) {
 		transform: rotate(180deg);
 	}
 

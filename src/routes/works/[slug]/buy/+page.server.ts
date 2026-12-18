@@ -1,28 +1,45 @@
+import { randomUUID } from 'node:crypto';
 import { error, fail, redirect } from '@sveltejs/kit';
-import { getArtwork } from '#lib/artworks.ts';
-import { getPaymentMethod, paymentMethods, site, type PaymentMethod } from '#lib/site.ts';
+import { maxPaymentAgeDays, type PaymentMethod } from '#lib/site.ts';
+import { getCatalog } from '#lib/server/catalog.ts';
 import { isReferenceUsed, recordOrder, soldSlugs, storageKind } from '#lib/server/orders.ts';
-import { verificationMode, verifyPayment, type VerifiedPayment } from '#lib/server/verify.ts';
+import { cbeReference, needsCbeSuffix, telebirrReference, verificationMode, verifyPayment, type VerifiedPayment } from '#lib/server/verify.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params }) => {
-	const art = getArtwork(params.slug);
+	const { artworks, methods } = await checkoutCatalog();
+	const art = artworks.find((a) => a.slug === params.slug && !a.hidden);
 	if (!art) error(404, 'That painting could not be found.');
 	if (art.sold || (await soldSlugs()).has(art.slug)) redirect(303, `/works/${art.slug}`);
 	// Checkout stays closed unless both payment checking and order saving work,
 	// so nobody pays for an order that can't be confirmed.
 	const mode = storageKind === 'unavailable' ? 'off' : verificationMode();
-	return { art, methods: paymentMethods, mode };
+	return { art, methods: methods.filter((m) => m.enabled), mode, attempt: randomUUID() };
 };
+
+/** Prices and accounts must be the saved ones, so checkout stops rather than fall back to old values. */
+async function checkoutCatalog() {
+	try {
+		return await getCatalog();
+	} catch (err) {
+		console.error('[checkout] could not read saved content', err);
+		error(503, 'Checkout is unavailable for a moment. Please try again in a minute.');
+	}
+}
 
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? '').trim();
 
 export const actions: Actions = {
 	default: async ({ request, params }) => {
-		const art = getArtwork(params.slug);
-		if (!art) error(404, 'That painting could not be found.');
+		const { artworks, methods, site } = await checkoutCatalog();
+		// Hidden and switched-off ones still count here: the buyer may have paid just before the change.
+		const art = artworks.find((a) => a.slug === params.slug);
+		if (!art) error(404, `That painting is no longer listed. If you already paid, email ${site.email}.`);
 
 		const fd = await request.formData();
+		// Kept while a check is still running so "verify again" resumes it; replaced once it has an answer.
+		const sent = str(fd, 'attempt');
+		const attempt = /^[\w-]{8,64}$/.test(sent) ? sent : randomUUID();
 		const values = {
 			name: str(fd, 'name'),
 			email: str(fd, 'email'),
@@ -32,7 +49,8 @@ export const actions: Actions = {
 			bank: str(fd, 'bank'),
 			reference: str(fd, 'reference'),
 			accountSuffix: str(fd, 'accountSuffix'),
-			payerPhone: str(fd, 'payerPhone')
+			payerPhone: str(fd, 'payerPhone'),
+			attempt
 		};
 
 		const errors: Record<string, string> = {};
@@ -40,9 +58,20 @@ export const actions: Actions = {
 		if (!/^\S+@\S+\.\S+$/.test(values.email)) errors.email = 'Please enter a valid email.';
 		if (values.phone.replace(/\D/g, '').length < 9) errors.phone = 'Please enter a phone number we can call.';
 		if (values.address.length < 3) errors.address = 'Where should we deliver?';
-		const method = getPaymentMethod(values.bank);
+		const method = methods.find((m) => m.bank === values.bank);
 		if (!method) errors.bank = 'Choose how you paid.';
 		if (values.reference.length < 4) errors.reference = 'Paste the reference from your receipt.';
+		const isTest = verificationMode() === 'mock' && /^test/i.test(values.reference);
+		if (method?.bank === 'telebirr' && !errors.reference && !isTest) {
+			const found = telebirrReference(values.reference);
+			if (found) values.reference = found;
+			else errors.reference = 'That doesn’t look like a telebirr transaction number. It has 10 letters and digits, e.g. CJK1ABC2DE.';
+		}
+		if (method?.bank === 'cbe' && !errors.reference && !isTest) {
+			const found = cbeReference(values.reference);
+			if (found) values.reference = found;
+			else errors.reference = 'That doesn’t look like a CBE receipt. Paste the receipt link, or the ID starting with FT.';
+		}
 		if (method?.extra?.name === 'accountSuffix' && !/^\d{5,8}$/.test(values.accountSuffix))
 			errors.accountSuffix = 'Enter the last digits of the account you paid from.';
 		if (method?.extra?.name === 'phone' && values.payerPhone.replace(/\D/g, '').length < 9)
@@ -68,18 +97,23 @@ export const actions: Actions = {
 			return fail(409, { values, errors: { reference: 'This receipt has already been used for an order.' }, message: 'That payment is already linked to an order.' });
 		}
 
+		// CBE looks up FT references by the receiving account, which is ours, so the buyer isn't asked for it.
+		const ourSuffix = method.bank === 'cbe' && needsCbeSuffix(values.reference) ? method.account.slice(-8) : undefined;
+
 		const result = await verifyPayment(
 			{
 				bank: method.bank,
 				reference: values.reference,
-				accountSuffix: method.extra?.name === 'accountSuffix' ? values.accountSuffix : undefined,
+				accountSuffix: method.extra?.name === 'accountSuffix' ? values.accountSuffix : ourSuffix,
 				phone: method.extra?.name === 'phone' ? values.payerPhone : undefined,
-				settlementAccount: method.account
+				settlementAccount: method.account,
+				attempt
 			},
 			art.price
 		);
 
 		if (!result.ok) {
+			if (result.finished) values.attempt = randomUUID();
 			return fail(result.kind === 'invalid' || result.kind === 'not_verified' ? 422 : 503, {
 				values,
 				errors: result.kind === 'invalid' || result.kind === 'not_verified' ? { reference: result.message } : {},
@@ -89,7 +123,7 @@ export const actions: Actions = {
 		}
 
 		const p = result.payment;
-		const problem = checkPayment(p, method, art.price);
+		const problem = checkPayment(p, method, art.price, site.email);
 		if (problem) return fail(422, { values, errors: { reference: problem }, message: problem });
 
 		// The same transaction can be referred to by its FT number or its receipt ID.
@@ -97,7 +131,12 @@ export const actions: Actions = {
 			return fail(409, { values, errors: { reference: 'This receipt has already been used for an order.' }, message: 'That payment is already linked to an order.' });
 		}
 
-		const receiverChecked = p.settlementMatched !== null || !!p.receiverAccount || !!p.receiverName;
+		const review: string[] = [];
+		if (p.settlementMatched === null && !p.receiverAccount && !p.receiverName)
+			review.push('The receipt did not include the receiver, so confirm the money arrived.');
+		if (!p.timestamp) review.push('The receipt had no payment date, so confirm this is a recent payment.');
+		if (p.confirmedBefore)
+			review.push('This receipt was already checked on verify.et before this order. Confirm it wasn’t used for something else.');
 
 		const saved = await recordOrder({
 			artwork: { slug: art.slug, title: art.title, price: art.price },
@@ -109,7 +148,7 @@ export const actions: Actions = {
 				note: values.note || undefined
 			},
 			payment: { ...p, submittedReference: values.reference },
-			review: receiverChecked ? undefined : 'The bank receipt did not include the receiver, so confirm the money arrived.'
+			review: review.join(' ') || undefined
 		});
 
 		if (saved.duplicate) {
@@ -125,16 +164,16 @@ export const actions: Actions = {
 };
 
 /** Returns a message if the verified payment can't be accepted for this painting, otherwise null. */
-function checkPayment(p: VerifiedPayment, method: PaymentMethod, price: number): string | null {
+function checkPayment(p: VerifiedPayment, method: PaymentMethod, price: number, email: string): string | null {
 	if (p.currency && p.currency.toUpperCase() !== 'ETB') return 'This payment was not made in birr.';
 
 	if (!Number.isFinite(p.amount) || p.amount + 0.001 < price) {
-		return `This payment is for ETB ${p.amount.toLocaleString()}, but the painting is ETB ${price.toLocaleString()}. Please contact ${site.email} and we’ll sort it out.`;
+		return `This payment is for ETB ${p.amount.toLocaleString()}, but the painting is ETB ${price.toLocaleString()}. Please contact ${email} and we’ll sort it out.`;
 	}
 
 	if (p.timestamp) {
 		const age = Date.now() - new Date(p.timestamp).getTime();
-		if (age > site.maxPaymentAgeDays * 86_400_000) {
+		if (age > maxPaymentAgeDays * 86_400_000) {
 			return 'This payment is too old to use for a new order. Please contact us.';
 		}
 	}
@@ -156,12 +195,10 @@ function paidToUs(p: VerifiedPayment, method: PaymentMethod): boolean {
 		const ours = method.account.replace(/\D/g, '');
 		const head = masked.match(/^\d*/)![0];
 		const tail = masked.match(/\d*$/)![0];
-		const normalize = (s: string) => s.replace(/^(251|0)/, '');
-		const oursN = method.bank === 'telebirr' ? normalize(ours) : ours;
-		const headN = method.bank === 'telebirr' ? normalize(head) : head;
-		if (tail && !oursN.endsWith(tail)) return false;
-		if (headN && !oursN.startsWith(headN)) return false;
-		if (head || tail) return true;
+		// a phone may be written 09…, 9… or 2519…
+		const local = ours.replace(/^(251|0)/, '');
+		const forms = method.bank === 'telebirr' ? ['251' + local, '0' + local, local] : [ours];
+		if (head || tail) return forms.some((f) => f.startsWith(head) && f.endsWith(tail));
 	}
 
 	// Last: the receiver's name should contain the account holder's name.

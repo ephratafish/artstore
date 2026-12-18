@@ -1,54 +1,65 @@
 /*
  * Theme tokens. Dark is the default; [data-theme='light'] switches.
- * --paper = page background, --ink = text. Names kept from the first version.
+ * The interface stays neutral so the paintings carry the colour. Serif is for headings
+ * and, in italics, for the titles of paintings and the artist's own words.
  */
+
+/* The colour of the painting being shown. Registered so it can be animated. */
+@property --tone {
+	syntax: '<color>';
+	inherits: true;
+	initial-value: #6f675c;
+}
+
 :root {
-	--paper: #0e0d0b;
-	--paper-2: #161512;
-	--card: #1a1815;
-	--raise: #211f1b;
-	--ink: #efe9df;
-	--ink-2: #b9b1a4;
-	--muted: #7f776b;
-	--line: #2a2722;
-	--line-2: #3a362f;
-	--accent: #e0a45f;
-	--accent-2: #8fa3ff;
-	--on-accent: #0e0d0b;
-	--ok: #7fbf8f;
-	--danger: #e57a66;
-	--shadow: 0 30px 70px -30px rgb(0 0 0 / 0.8);
-	--grain-opacity: 0.05;
+	--paper: #131211;
+	--paper-2: #1a1917;
+	--card: #1c1b19;
+	--raise: #262421;
+	--ink: #f0ece4;
+	--ink-2: #c0b9ad;
+	--muted: #9a9286;
+	--line: #2d2b28;
+	--line-2: #4a463f;
+	--accent: #a9b8f7;
+	--on-accent: #12131c;
+	--ok: #8cc79b;
+	--danger: #f08b77;
+	--sold: #e4513b;
+	--shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 24px 48px -20px rgb(0 0 0 / 0.65);
+	--tone-mix: 30%;
 
-	--serif: 'Instrument Serif', 'Times New Roman', serif;
-	--sans: 'Geist', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--serif: 'Libre Caslon Condensed', 'Times New Roman', serif;
+	--sans: 'Hanken Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-	--gutter: clamp(1rem, 4vw, 3rem);
-	--max: 1360px;
-	--radius: 2px;
-	--ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+	--gutter: clamp(1.25rem, 4vw, 3.5rem);
+	--max: 1440px;
+	--header: 4.25rem;
+	--radius: 3px;
+	--section: clamp(5rem, 10vw, 9rem);
+	--ease: cubic-bezier(0.3, 0.1, 0.2, 1);
 	--ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
 	color-scheme: dark;
 }
 
 :root[data-theme='light'] {
-	--paper: #f4f1eb;
-	--paper-2: #ebe6dd;
-	--card: #fbf9f5;
+	--paper: #f7f7f5;
+	--paper-2: #eeeeeb;
+	--card: #ffffff;
 	--raise: #ffffff;
-	--ink: #16130f;
-	--ink-2: #4a443c;
-	--muted: #857c70;
-	--line: #ddd6ca;
-	--line-2: #cbc3b5;
-	--accent: #233a8c;
-	--accent-2: #c9752a;
-	--on-accent: #f4f1eb;
-	--ok: #2f6b45;
-	--danger: #a23a2a;
-	--shadow: 0 30px 60px -28px rgb(40 28 12 / 0.4);
-	--grain-opacity: 0.035;
+	--ink: #171614;
+	--ink-2: #4a4742;
+	--muted: #68645d;
+	--line: #dddcd8;
+	--line-2: #b9b6af;
+	--accent: #2a43a0;
+	--on-accent: #ffffff;
+	--ok: #2b6841;
+	--danger: #a83424;
+	--sold: #cf3a26;
+	--shadow: 0 1px 2px rgb(30 25 18 / 0.16), 0 22px 40px -20px rgb(30 25 18 / 0.4);
+	--tone-mix: 22%;
 
 	color-scheme: light;
 }
@@ -64,6 +75,8 @@ html {
 	text-rendering: optimizeLegibility;
 	-webkit-font-smoothing: antialiased;
 	scroll-behavior: smooth;
+	scroll-padding-top: calc(var(--header) + 1rem);
+	scrollbar-color: var(--line-2) var(--paper);
 	interpolate-size: allow-keywords;
 }
 
@@ -71,24 +84,11 @@ body {
 	margin: 0;
 	background: var(--paper);
 	color: var(--ink);
+	caret-color: var(--accent);
 	font-family: var(--sans);
-	font-size: 16px;
+	font-size: 1rem;
 	line-height: 1.6;
-	font-weight: 360;
-	transition:
-		background-color 0.5s var(--ease),
-		color 0.5s var(--ease);
-}
-
-/* Film grain: barely there, gives the dark surfaces some tooth */
-body::after {
-	content: '';
-	position: fixed;
-	inset: 0;
-	z-index: 200;
-	pointer-events: none;
-	opacity: var(--grain-opacity);
-	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	font-weight: 400;
 }
 
 img {
@@ -102,22 +102,36 @@ a {
 	text-decoration: none;
 }
 
+button,
+summary,
+select,
+label {
+	-webkit-tap-highlight-color: transparent;
+	touch-action: manipulation;
+}
+
 h1,
 h2,
 h3 {
 	font-family: var(--serif);
 	font-weight: 400;
-	line-height: 1.02;
-	letter-spacing: -0.01em;
+	line-height: 1.05;
+	letter-spacing: -0.015em;
 	margin: 0;
+	text-wrap: balance;
+}
+
+h1 {
+	font-size: clamp(2.9rem, 6vw, 5rem);
+}
+
+h2 {
+	font-size: clamp(2.2rem, 4vw, 3.4rem);
 }
 
 p {
 	margin: 0;
-}
-
-em {
-	font-style: italic;
+	text-wrap: pretty;
 }
 
 ::selection {
@@ -126,8 +140,9 @@ em {
 }
 
 :focus-visible {
-	outline: 1.5px solid var(--accent);
+	outline: 2px solid var(--accent);
 	outline-offset: 3px;
+	border-radius: 2px;
 }
 
 .wrap {
@@ -137,94 +152,55 @@ em {
 	padding-inline: var(--gutter);
 }
 
-.eyebrow {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.6em;
-	font-size: 0.7rem;
-	letter-spacing: 0.18em;
-	text-transform: uppercase;
-	color: var(--muted);
-	font-weight: 450;
+/* The title of a painting, wherever it appears */
+.work {
+	font-family: var(--serif);
+	font-style: italic;
 }
 
-.eyebrow.dash::before {
-	content: '';
-	width: 1.75rem;
-	height: 1px;
-	background: currentColor;
-	transform-origin: left;
-	animation: draw 1.2s var(--ease-out) both;
-}
-
-@keyframes draw {
-	from {
-		transform: scaleX(0);
-	}
-}
-
-.accent {
-	color: var(--accent);
+/* A surface that takes on the colour of the painting in front of it */
+.toned {
+	background: color-mix(in oklab, var(--tone) var(--tone-mix), var(--paper));
 }
 
 /* Buttons */
 .btn {
-	position: relative;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 0.65em;
-	height: 3.25rem;
-	padding: 0 1.6rem;
+	gap: 0.6em;
+	min-height: 3rem;
+	padding: 0.5rem 1.4rem;
 	border: 1px solid var(--ink);
-	border-radius: 999px;
+	border-radius: var(--radius);
 	background: var(--ink);
 	color: var(--paper);
 	font: inherit;
-	font-size: 0.9rem;
-	font-weight: 450;
-	letter-spacing: 0.01em;
+	font-size: 0.94rem;
+	font-weight: 500;
+	line-height: 1.2;
+	text-align: center;
 	cursor: pointer;
-	overflow: hidden;
-	isolation: isolate;
 	transition:
-		color 0.45s var(--ease),
-		border-color 0.45s var(--ease),
-		transform 0.25s var(--ease);
-}
-
-/* fill wipes up from below on hover */
-.btn::before {
-	content: '';
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	background: var(--accent);
-	border-radius: inherit;
-	transform: translateY(101%);
-	transition: transform 0.5s var(--ease-out);
-}
-
-.btn:hover::before {
-	transform: none;
+		background-color 0.2s var(--ease),
+		border-color 0.2s var(--ease),
+		color 0.2s var(--ease),
+		opacity 0.2s var(--ease),
+		transform 0.15s var(--ease);
 }
 
 .btn:hover {
-	border-color: var(--accent);
-	color: var(--on-accent);
+	background: color-mix(in oklab, var(--ink) 84%, var(--paper));
 }
 
 .btn:active {
-	transform: scale(0.98);
+	transform: translateY(1px);
 }
 
 .btn[disabled] {
 	opacity: 0.5;
 	cursor: not-allowed;
-}
-
-.btn[disabled]::before {
-	display: none;
+	transform: none;
 }
 
 .btn.ghost {
@@ -233,27 +209,179 @@ em {
 	border-color: var(--line-2);
 }
 
-.btn .arr {
-	display: inline-block;
-	transition: transform 0.45s var(--ease-out);
+.btn.ghost:hover {
+	border-color: var(--ink);
 }
 
-.btn:hover .arr {
-	transform: translateX(4px);
+/* An arrow that leans the way it points. Works inside any link or button. */
+.nudge {
+	transition: transform 0.35s var(--ease-out);
+}
+
+:is(a, button):hover > .nudge {
+	transform: translateX(3px);
+}
+
+:is(a, button):hover > .nudge.back {
+	transform: translateX(-3px);
+}
+
+:is(a, button):hover > .nudge.out {
+	transform: translate(2px, -2px);
 }
 
 .link {
-	background-image: linear-gradient(currentColor, currentColor);
-	background-size: 100% 1px;
-	background-position: 0 100%;
-	background-repeat: no-repeat;
-	padding-bottom: 1px;
-	transition: background-size 0.45s var(--ease-out);
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.25em;
+	text-decoration-color: var(--line-2);
+	transition: text-decoration-color 0.2s var(--ease);
 }
 
 .link:hover {
-	background-size: 0 1px;
-	background-position: 100% 100%;
+	text-decoration-color: currentColor;
+}
+
+/* A link that stands on its own line, with an arrow */
+.more {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5em;
+	min-height: 2.75rem;
+	font-size: 0.98rem;
+	font-weight: 500;
+}
+
+/* A select that matches the rest of the interface */
+.select {
+	appearance: none;
+	min-height: 2.75rem;
+	padding: 0 1.4rem 0 0;
+	border: 0;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8479' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+		no-repeat right 0.1rem center;
+	color: var(--ink);
+	font: inherit;
+	font-size: 0.94rem;
+	cursor: pointer;
+}
+
+.select option {
+	background: var(--card);
+	color: var(--ink);
+}
+
+/* A row of filters above a grid; the chosen one is underlined */
+.filters {
+	position: sticky;
+	top: var(--header);
+	z-index: 20;
+	background: var(--paper);
+	border-bottom: 1px solid var(--line);
+	transition: top 0.4s var(--ease-out);
+}
+
+[data-header='hidden'] .filters {
+	top: 0;
+}
+
+.filters .row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0 2rem;
+}
+
+.filters .tabs {
+	display: flex;
+	gap: 1.6rem;
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+
+.filters .tabs button {
+	position: relative;
+	flex: none;
+	min-height: 3.5rem;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--muted);
+	font: inherit;
+	font-size: 0.98rem;
+	cursor: pointer;
+	transition: color 0.2s var(--ease);
+}
+
+.filters .tabs button:focus-visible {
+	outline-offset: -4px;
+}
+
+.filters .tabs button::after {
+	content: '';
+	position: absolute;
+	inset: auto 0 0;
+	height: 2px;
+	background: var(--ink);
+	transform: scaleX(0);
+	transform-origin: left;
+	transition: transform 0.35s var(--ease-out);
+}
+
+.filters .tabs button:hover,
+.filters .tabs button[aria-pressed='true'] {
+	color: var(--ink);
+}
+
+.filters .tabs button[aria-pressed='true']::after {
+	transform: none;
+}
+
+.filters .n {
+	margin-left: 0.3em;
+	color: var(--muted);
+	font-size: 0.8em;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Short message boxes: problems, confirmations, notes */
+.notice {
+	padding: 0.85rem 1.1rem;
+	border: 1px solid var(--line-2);
+	border-radius: var(--radius);
+	background: var(--card);
+	color: var(--ink);
+	font-size: 0.94rem;
+}
+
+.notice.bad {
+	border-color: color-mix(in oklab, var(--danger) 55%, transparent);
+	background: color-mix(in oklab, var(--danger) 10%, var(--paper));
+}
+
+.notice.good {
+	border-color: color-mix(in oklab, var(--ok) 50%, transparent);
+	background: color-mix(in oklab, var(--ok) 10%, var(--paper));
+}
+
+.notice code {
+	font-size: 0.9em;
+}
+
+.spinner {
+	flex: none;
+	width: 1rem;
+	height: 1rem;
+	border: 1.5px solid currentColor;
+	border-right-color: transparent;
+	border-radius: 50%;
+	animation: turn 0.8s linear infinite;
+}
+
+@keyframes turn {
+	to {
+		transform: rotate(360deg);
+	}
 }
 
 .sr-only {
@@ -261,70 +389,73 @@ em {
 	width: 1px;
 	height: 1px;
 	overflow: hidden;
-	clip: rect(0 0 0 0);
+	clip-path: inset(50%);
 	white-space: nowrap;
 }
 
-/* Reveal-on-scroll, applied by the `reveal` attachment */
-.reveal {
-	opacity: 0;
-	transform: translateY(22px);
-	filter: blur(4px);
-	transition:
-		opacity 1s var(--ease-out),
-		transform 1s var(--ease-out),
-		filter 1s var(--ease-out);
+/*
+ * Colour comes first: a painting arrives as a field of its own colour, then shows itself.
+ * The `colourFirst` attachment adds .cf only when there is something to wait for, so
+ * without scripts every image is simply there.
+ */
+.cf::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: var(--tone);
+	clip-path: inset(0);
+	transition: clip-path 0.9s var(--ease-out) var(--cf-delay, 0ms);
 }
 
-.reveal.in {
-	opacity: 1;
-	transform: none;
-	filter: none;
+.cf > img {
+	scale: 1.05;
+	transition: scale 1.3s var(--ease-out) var(--cf-delay, 0ms);
 }
 
-/* Headline lines that rise out of a mask. <span class="line"><span>text</span></span> */
-.line {
-	display: block;
-	overflow: hidden;
-	padding-bottom: 0.08em;
-	margin-bottom: -0.08em;
+.cf.in::after {
+	clip-path: inset(0 0 100% 0);
 }
 
-.line > span {
-	display: block;
-	animation: line-up 1.2s var(--ease-out) both;
-	animation-delay: calc(var(--i, 0) * 110ms + 80ms);
+.cf.in > img {
+	scale: 1;
 }
 
-@keyframes line-up {
-	from {
-		transform: translateY(105%);
-	}
-}
-
-/* Page transitions (View Transitions API) */
+/* Page transitions (View Transitions API). A painting travels to its own page. */
 ::view-transition-old(root) {
-	animation: vt-out 0.28s var(--ease) both;
+	animation: vt-fade 0.18s var(--ease) both reverse;
 }
 
 ::view-transition-new(root) {
-	animation: vt-in 0.5s var(--ease-out) both;
+	animation: vt-fade 0.35s var(--ease) both;
 }
 
-@keyframes vt-out {
-	to {
-		opacity: 0;
-		transform: translateY(-6px);
-	}
+::view-transition-group(*) {
+	animation-duration: 0.55s;
+	animation-timing-function: var(--ease-out);
 }
 
-@keyframes vt-in {
+::view-transition-group(site-header) {
+	z-index: 5;
+}
+
+::view-transition-image-pair(painting) {
+	overflow: hidden;
+}
+
+::view-transition-old(painting),
+::view-transition-new(painting) {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+@keyframes vt-fade {
 	from {
 		opacity: 0;
-		transform: translateY(10px);
 	}
 }
 
+/* Less movement, same information: things switch instead of travelling */
 @media (prefers-reduced-motion: reduce) {
 	html {
 		scroll-behavior: auto;
@@ -335,10 +466,10 @@ em {
 		animation-duration: 0.01ms !important;
 		animation-iteration-count: 1 !important;
 		transition-duration: 0.01ms !important;
+		transition-delay: 0ms !important;
 	}
-	.reveal {
-		opacity: 1;
-		transform: none;
-		filter: none;
+	.spinner {
+		animation-duration: 2s !important;
+		animation-iteration-count: infinite !important;
 	}
 }

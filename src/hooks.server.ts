@@ -5,6 +5,9 @@ import { SESSION_COOKIE, isValidSession, loginEnabled } from '#lib/server/auth.t
 export const handle: Handle = async ({ event, resolve }) => {
 	const path = event.url.pathname;
 
+	// People expect the orders page here.
+	if (path === '/admin' || path.startsWith('/admin/')) redirect(303, '/studio');
+
 	if (path === '/studio' || path.startsWith('/studio/')) {
 		if (!loginEnabled()) return new Response('Not found', { status: 404 });
 

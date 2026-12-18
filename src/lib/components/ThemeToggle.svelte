@@ -12,7 +12,7 @@
 		const apply = () => {
 			theme = next;
 			document.documentElement.dataset.theme = next;
-			document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#0e0d0b' : '#f4f1eb');
+			document.querySelector('meta[name="theme-color"]')?.setAttribute('content', next === 'dark' ? '#131211' : '#f7f7f5');
 			try {
 				localStorage.setItem('theme', next);
 			} catch {}
@@ -48,21 +48,18 @@
 	.toggle {
 		display: grid;
 		place-items: center;
-		width: 38px;
-		height: 38px;
-		border-radius: 50%;
-		border: 1px solid var(--line);
+		width: 44px;
+		height: 44px;
+		border: 0;
+		border-radius: var(--radius);
 		background: transparent;
-		color: var(--ink);
+		color: var(--ink-2);
 		cursor: pointer;
-		transition:
-			border-color 0.3s,
-			transform 0.4s var(--ease-out);
+		transition: color 0.2s var(--ease);
 	}
 
 	.toggle:hover {
-		border-color: var(--ink-2);
-		transform: rotate(-12deg);
+		color: var(--ink);
 	}
 
 	svg * {
